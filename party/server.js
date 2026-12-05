@@ -1,20 +1,24 @@
 /** @typedef {{ x: number, y: number, z: number }} Vec3 */
 /** @typedef {{ x: number, y: number, z: number, w: number }} Quat */
 
+import { Server, getServerByName } from 'partyserver';
+
 const MARBLE_RADIUS = 0.2;
 const COLLISION_DIST = MARBLE_RADIUS * 2;
 const COLLISION_RESTITUTION = 0.6;
 
 /**
- * PartyKit server for Marble Blast multiplayer.
+ * PartyServer (Cloudflare Durable Object) for Marble Blast multiplayer.
  * Syncs marble positions, orientations, and skin choices between all connected players.
  * Handles sphere-sphere collision between players for mutual bumping.
  * The first player to connect is the "host" and can change levels for everyone.
  */
-export default class MarblePartyServer {
-  constructor(room) {
-    /** @type {import("partykit/server").Room} */
-    this.room = room;
+export class MarblePartyServer extends Server {
+  // All state (players, host, current mission) lives in memory, so the object must not hibernate.
+  static options = { hibernate: false };
+
+  constructor(ctx, env) {
+    super(ctx, env);
 
     /**
      * Player state keyed by connection ID.
@@ -54,14 +58,14 @@ export default class MarblePartyServer {
     }));
 
     // Tell everyone else about the new player
-    this.room.broadcast(JSON.stringify({
+    this.broadcast(JSON.stringify({
       type: 'player_joined',
       id: conn.id,
       player: this.players[conn.id]
     }), [conn.id]);
   }
 
-  onMessage(message, sender) {
+  onMessage(sender, message) {
     let data;
     try {
       data = JSON.parse(/** @type {string} */ (message));
@@ -81,7 +85,7 @@ export default class MarblePartyServer {
       // Check for collisions with other players
       this.checkCollisions(sender.id);
 
-      this.room.broadcast(JSON.stringify({
+      this.broadcast(JSON.stringify({
         type: 'player_update',
         id: sender.id,
         position: player.position,
@@ -96,7 +100,7 @@ export default class MarblePartyServer {
       if (!player) return;
       const name = String(data.name || '').slice(0, 20);
       player.name = name;
-      this.room.broadcast(JSON.stringify({
+      this.broadcast(JSON.stringify({
         type: 'player_name',
         id: sender.id,
         name
@@ -105,7 +109,7 @@ export default class MarblePartyServer {
 
     if (data.type === 'take_host') {
       this.hostId = sender.id;
-      this.room.broadcast(JSON.stringify({
+      this.broadcast(JSON.stringify({
         type: 'host_changed',
         id: sender.id
       }));
@@ -119,7 +123,7 @@ export default class MarblePartyServer {
       this.currentMission = { path: data.missionPath, modification: data.modification };
 
       // Broadcast level change to all OTHER players (host already loaded it)
-      this.room.broadcast(JSON.stringify({
+      this.broadcast(JSON.stringify({
         type: 'level_change',
         missionPath: data.missionPath,
         modification: data.modification
@@ -179,7 +183,7 @@ export default class MarblePartyServer {
       other.position.z -= nz * sep;
 
       // Send collision correction to both players
-      this.room.broadcast(JSON.stringify({
+      this.broadcast(JSON.stringify({
         type: 'collision',
         pairs: [
           { id: senderId, position: sender.position, velocity: sender.velocity },
@@ -199,14 +203,14 @@ export default class MarblePartyServer {
 
       // Notify everyone about the new host
       if (this.hostId) {
-        this.room.broadcast(JSON.stringify({
+        this.broadcast(JSON.stringify({
           type: 'host_changed',
           id: this.hostId
         }));
       }
     }
 
-    this.room.broadcast(JSON.stringify({
+    this.broadcast(JSON.stringify({
       type: 'player_left',
       id: conn.id
     }));
@@ -217,3 +221,19 @@ export default class MarblePartyServer {
     this.onClose(conn);
   }
 }
+
+export default {
+  /**
+   * Routes `/party/<room>` and `/parties/main/<room>` (the URLs PartyKit served)
+   * to the MarblePartyServer Durable Object for that room.
+   */
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const match = url.pathname.match(/^\/(?:party|parties\/main)\/([^/]+)\/?$/);
+    if (match) {
+      const stub = await getServerByName(env.MarblePartyServer, decodeURIComponent(match[1]));
+      return stub.fetch(request);
+    }
+    return new Response('Not found', { status: 404 });
+  },
+};

@@ -1,7 +1,7 @@
 const { spawn } = require('child_process');
 
 const game = spawn('node', ['server/bundle.js'], { stdio: 'inherit' });
-const party = spawn('npx', ['partykit', 'dev'], { cwd: 'party', stdio: 'inherit' });
+const party = spawn('npx', ['wrangler', 'dev'], { cwd: 'party', stdio: 'inherit' });
 
 function cleanup() {
   game.kill();

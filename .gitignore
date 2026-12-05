@@ -11,3 +11,4 @@ todo.txt
 .vscode
 **/*.DS_STORE
 party/.partykit/
+party/.wrangler/

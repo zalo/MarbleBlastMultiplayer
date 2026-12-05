@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "marble-blast-party",
+  "main": "server.js",
+  "compatibility_date": "2026-12-01",
+  "dev": { "port": 7648 },
+  "durable_objects": {
+    "bindings": [{ "name": "MarblePartyServer", "class_name": "MarblePartyServer" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MarblePartyServer"] }],
+  "observability": { "enabled": true }
+}

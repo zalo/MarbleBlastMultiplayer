@@ -1,13 +1,15 @@
 {
   "name": "marble-blast-party",
   "version": "1.0.0",
-  "description": "PartyKit multiplayer server for Marble Blast",
+  "description": "PartyServer (Cloudflare Workers) multiplayer server for Marble Blast",
   "scripts": {
-    "dev": "npx partykit dev",
-    "deploy": "npx partykit deploy"
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "partykit": "^0.0.115",
-    "partysocket": "^1.1.4"
+    "partyserver": "^0.5.10"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.0"
   }
 }

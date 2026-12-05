@@ -96,10 +96,10 @@ const init = async () => {
 		state.menu.loadingScreen.loadLevel(mission, undefined);
 	};
 
-	// Connect to PartyKit multiplayer server (persistent across level loads)
+	// Connect to the multiplayer server (partyserver on Cloudflare Workers) (persistent across level loads)
 	let partyHost = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
 		? window.location.hostname + ':7648'
-		: 'marble-blast-party.zalo.partykit.dev';
+		: 'marble-blast-party.makeshifted.workers.dev';
 
 	// When the host changes level, load it on this client too
 	mpConnection.onLevelChange = async (missionPath: string, modification: string) => {
